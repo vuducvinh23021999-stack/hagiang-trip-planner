@@ -281,7 +281,6 @@
   let localData = {};     // cache of my data from Firebase
   let allData = {};       // cache of ALL people's data
   let personRef = null;   // Firebase ref for my name
-  let inputListeners = []; // cleanup
 
   // -------- Firebase read/write --------
   function loadPersonData(name, callback) {
@@ -351,18 +350,13 @@
     });
   }
 
-  function wireFields() {
-    inputListeners.forEach(fn => fn());
-    inputListeners = [];
-    $$("[data-k]").forEach(el => {
-      const handler = () => {
-        if (!me) return;
-        saveField(el.dataset.k, el.value);
-      };
-      el.addEventListener("input", handler);
-      inputListeners.push(() => el.removeEventListener("input", handler));
-    });
-  }
+  // -------- Event delegation: tự động lưu mọi input có data-k --------
+  document.addEventListener("input", e => {
+    const el = e.target;
+    if (el.hasAttribute("data-k") && me) {
+      saveField(el.dataset.k, el.value);
+    }
+  });
 
   // -------- Days --------
   function makeRow(di, s){
@@ -398,7 +392,6 @@
       for (let s = 0; s < d.slots; s++) rows.appendChild(makeRow(di, s));
     });
     restoreFields();
-    wireFields();
   }
   renderDays();
 
@@ -417,14 +410,7 @@
       localData = snap.val() || {};
       rebuildAllChecklists();
       restoreFields();
-      wireFields();
     });
-    // Save all current field values to Firebase immediately
-    setTimeout(() => {
-      $$("[data-k]").forEach(el => {
-        if (el.value) personRef.child("fields").child(el.dataset.k).set(el.value);
-      });
-    }, 500);
     try { localStorage.setItem("hagiang_me", name); } catch {}
     refreshWho();
   }
