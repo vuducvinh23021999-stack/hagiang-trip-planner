@@ -419,6 +419,7 @@
     if (!name) return;
     if (personRef) personRef.off();
     me = name.trim();
+    try { localStorage.setItem("hagiang_me", me); } catch {}
     loadPersonData(me, onPersonDataLoaded);
     refreshWho();
   }
@@ -523,7 +524,12 @@
   // -------- Load all people for export --------
   loadAllPeople();
 
-  refreshWho();
+  // -------- Auto-load saved name --------
+  try {
+    const saved = localStorage.getItem("hagiang_me");
+    if (saved) { $("#me").value = saved; setMe(saved); }
+  } catch {}
+  if (!me) refreshWho();
 })();
 </script>
 </body>
