@@ -298,8 +298,8 @@
   }
 
   function saveChecklist(key, value) {
-    if (!me || !personRef) return;
-    personRef.child("checklist").child(key).set(value);
+    if (!me) return;
+    TRIP_REF.child(me).child("checklist").child(key).set(value);
   }
 
   function savePersonData(data) {
@@ -344,8 +344,8 @@
 
   // -------- Fields --------
   function saveField(key, value) {
-    if (!me || !personRef) return;
-    personRef.child("fields").child(key).set(value);
+    if (!me) return;
+    TRIP_REF.child(me).child("fields").child(key).set(value);
     try {
       const ls = JSON.parse(localStorage.getItem("hagiang_f_" + me) || "{}");
       ls[key] = value;
