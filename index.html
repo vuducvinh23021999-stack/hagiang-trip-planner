@@ -343,14 +343,11 @@
   }
 
   // -------- Fields --------
+  const safeKey = k => k.replace(/\./g, '_');
+
   function saveField(key, value) {
-    console.log("SAVE FIELD:", key, value, "me:", me);
     if (!me) return;
-    TRIP_REF.child(me).child("fields").child(key).set(value).then(() => {
-      console.log("FB SAVE OK:", key, value);
-    }).catch(err => {
-      console.error("FB SAVE ERROR:", key, value, err);
-    });
+    TRIP_REF.child(me).child("fields").child(safeKey(key)).set(value);
     try {
       const ls = JSON.parse(localStorage.getItem("hagiang_f_" + me) || "{}");
       ls[key] = value;
@@ -369,7 +366,8 @@
     // Then override from Firebase (async, will come via listener)
     const fields = localData.fields || {};
     $$("[data-k]").forEach(el => {
-      if (el.dataset.k in fields) el.value = fields[el.dataset.k];
+      const sk = safeKey(el.dataset.k);
+      if (sk in fields) el.value = fields[sk];
     });
   }
 
@@ -377,12 +375,10 @@
   function wireFields() {
     $$("[data-k]").forEach(el => {
       el.addEventListener("input", () => {
-        console.log("INPUT:", el.dataset.k, el.value, "me:", me);
         if (!me) return;
         saveField(el.dataset.k, el.value);
       });
       el.addEventListener("change", () => {
-        console.log("CHANGE:", el.dataset.k, el.value, "me:", me);
         if (!me) return;
         saveField(el.dataset.k, el.value);
       });
