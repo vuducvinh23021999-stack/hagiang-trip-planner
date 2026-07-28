@@ -312,6 +312,12 @@
     TRIP_REF.child(name).remove();
   }
 
+  function loadAllPeople() {
+    TRIP_REF.on("value", snap => {
+      allData = snap.val() || {};
+    });
+  }
+
   // -------- Render checklist with Firebase --------
   function renderChecklist(items, host, groupKey) {
     host.innerHTML = "";
