@@ -343,20 +343,44 @@
   }
 
   // -------- Fields --------
+  function saveField(key, value) {
+    if (!me || !personRef) return;
+    personRef.child("fields").child(key).set(value);
+    try {
+      const ls = JSON.parse(localStorage.getItem("hagiang_f_" + me) || "{}");
+      ls[key] = value;
+      localStorage.setItem("hagiang_f_" + me, JSON.stringify(ls));
+    } catch {}
+  }
+
   function restoreFields() {
+    // First restore from localStorage (instant)
+    try {
+      const ls = JSON.parse(localStorage.getItem("hagiang_f_" + me) || "{}");
+      $$("[data-k]").forEach(el => {
+        if (el.dataset.k in ls) el.value = ls[el.dataset.k];
+      });
+    } catch {}
+    // Then override from Firebase (async, will come via listener)
     const fields = localData.fields || {};
     $$("[data-k]").forEach(el => {
       if (el.dataset.k in fields) el.value = fields[el.dataset.k];
     });
   }
 
-  // -------- Event delegation: tự động lưu mọi input có data-k --------
-  document.addEventListener("input", e => {
-    const el = e.target;
-    if (el.hasAttribute("data-k") && me) {
-      saveField(el.dataset.k, el.value);
-    }
-  });
+  // Wire each data-k element directly
+  function wireFields() {
+    $$("[data-k]").forEach(el => {
+      el.addEventListener("input", () => {
+        if (!me) return;
+        saveField(el.dataset.k, el.value);
+      });
+      el.addEventListener("change", () => {
+        if (!me) return;
+        saveField(el.dataset.k, el.value);
+      });
+    });
+  }
 
   // -------- Days --------
   function makeRow(di, s){
@@ -392,6 +416,7 @@
       for (let s = 0; s < d.slots; s++) rows.appendChild(makeRow(di, s));
     });
     restoreFields();
+    wireFields();
   }
   renderDays();
 
@@ -410,6 +435,10 @@
       localData = snap.val() || {};
       rebuildAllChecklists();
       restoreFields();
+    });
+    // Save all current field values to Firebase & localStorage immediately
+    $$("[data-k]").forEach(el => {
+      if (el.value) saveField(el.dataset.k, el.value);
     });
     try { localStorage.setItem("hagiang_me", name); } catch {}
     refreshWho();
