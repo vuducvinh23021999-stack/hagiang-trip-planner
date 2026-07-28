@@ -84,7 +84,8 @@
 
   <div class="user-bar">
     <span class="label">Người đang điền</span>
-    <input type="text" id="me" placeholder="Gõ tên của anh/chị rồi Enter…">
+    <input type="text" id="me" placeholder="Gõ tên rồi Enter…" list="known-users">
+    <datalist id="known-users"></datalist>
     <button id="save-me" class="primary">Lưu tên</button>
     <span class="who" id="who">Chưa có ai — gõ tên rồi bấm Lưu tên.</span>
     <span style="margin-left:auto;font-size:12px;color:#6b6358">
@@ -311,13 +312,6 @@
     TRIP_REF.child(name).remove();
   }
 
-  function loadAllPeople(callback) {
-    TRIP_REF.on("value", snap => {
-      allData = snap.val() || {};
-      if (callback) callback(allData);
-    });
-  }
-
   // -------- Render checklist with Firebase --------
   function renderChecklist(items, host, groupKey) {
     host.innerHTML = "";
@@ -409,46 +403,24 @@
     else w.textContent = "Chưa có ai — gõ tên rồi bấm Lưu tên.";
   }
 
-  function onPersonDataLoaded(data) {
-    rebuildAllChecklists();
-    restoreFields();
-    wireFields();
-  }
-
-  function setMe(name) {
-    if (!name) return;
+  function loadMyData(name) {
     if (personRef) personRef.off();
-    me = name.trim();
-    try { localStorage.setItem("hagiang_me", me); } catch {}
-    loadPersonData(me, onPersonDataLoaded);
-    refreshWho();
-  }
-
-  // Sync checkbox state from Firebase listener
-  function syncCheckboxFromFirebase() {
-    $$('input[type="checkbox"][data-fbkey]').forEach(cb => {
-      const key = cb.dataset.fbkey;
-      if (localData.checklist) {
-        const checked = localData.checklist[key] === true;
-        cb.checked = checked;
-        cb.closest(".row").classList.toggle("done", checked);
-      }
-    });
-  }
-
-  // Patch the loadPersonData to also sync checkboxes
-  const origLoadPersonData = loadPersonData;
-  loadPersonData = function(name, callback) {
-    if (personRef) personRef.off();
+    me = name;
     personRef = TRIP_REF.child(name);
     personRef.on("value", snap => {
       localData = snap.val() || {};
       rebuildAllChecklists();
       restoreFields();
       wireFields();
-      if (callback) callback(localData);
     });
-  };
+    try { localStorage.setItem("hagiang_me", name); } catch {}
+    refreshWho();
+  }
+
+  function setMe(name) {
+    if (!name || !name.trim()) return;
+    loadMyData(name.trim());
+  }
 
   $("#save-me").addEventListener("click", () => setMe($("#me").value));
   $("#me").addEventListener("keydown", e => { if (e.key === "Enter") setMe($("#me").value); });
@@ -521,8 +493,15 @@
     }
   });
 
-  // -------- Load all people for export --------
+  // -------- Load all people & build known-users dropdown --------
   loadAllPeople();
+  TRIP_REF.on("value", snap => {
+    allData = snap.val() || {};
+    const names = Object.keys(allData).filter(k => !k.startsWith("_"));
+    const dl = $("#known-users");
+    dl.innerHTML = "";
+    names.forEach(n => { const o = document.createElement("option"); o.value = n; dl.appendChild(o); });
+  });
 
   // -------- Auto-load saved name --------
   try {
