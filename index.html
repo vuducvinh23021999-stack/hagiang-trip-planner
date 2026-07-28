@@ -344,8 +344,13 @@
 
   // -------- Fields --------
   function saveField(key, value) {
+    console.log("SAVE FIELD:", key, value, "me:", me);
     if (!me) return;
-    TRIP_REF.child(me).child("fields").child(key).set(value);
+    TRIP_REF.child(me).child("fields").child(key).set(value).then(() => {
+      console.log("FB SAVE OK:", key, value);
+    }).catch(err => {
+      console.error("FB SAVE ERROR:", key, value, err);
+    });
     try {
       const ls = JSON.parse(localStorage.getItem("hagiang_f_" + me) || "{}");
       ls[key] = value;
@@ -372,10 +377,12 @@
   function wireFields() {
     $$("[data-k]").forEach(el => {
       el.addEventListener("input", () => {
+        console.log("INPUT:", el.dataset.k, el.value, "me:", me);
         if (!me) return;
         saveField(el.dataset.k, el.value);
       });
       el.addEventListener("change", () => {
+        console.log("CHANGE:", el.dataset.k, el.value, "me:", me);
         if (!me) return;
         saveField(el.dataset.k, el.value);
       });
