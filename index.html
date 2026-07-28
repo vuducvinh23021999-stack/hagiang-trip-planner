@@ -413,6 +413,12 @@
       restoreFields();
       wireFields();
     });
+    // Save all current field values to Firebase immediately
+    setTimeout(() => {
+      $$("[data-k]").forEach(el => {
+        if (el.value) personRef.child("fields").child(el.dataset.k).set(el.value);
+      });
+    }, 500);
     try { localStorage.setItem("hagiang_me", name); } catch {}
     refreshWho();
   }
