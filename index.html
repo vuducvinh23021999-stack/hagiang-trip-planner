@@ -30,12 +30,14 @@
   .row input[type="checkbox"] { accent-color: #b25a3a; }
   .row label { margin: 0; flex: 1; font-size: 14px; color: #2a2620; cursor: pointer; }
   .row.done label { text-decoration: line-through; color: #9a907f; }
+  .row .del, .itinerary .del { border: none; background: none; color: #b71c1c; font-size: 14px; padding: 2px 4px; line-height: 1; cursor: pointer; flex-shrink: 0; }
+  .row .del:hover, .itinerary .del:hover { color: #7f1010; }
   .group { display: grid; gap: 8px; }
   .day { border: 1px solid #ece6d8; border-radius: 12px; padding: 14px; background: #fbf8f1; }
   .day .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 10px; flex-wrap: wrap; }
   .day .head h3 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: #b25a3a; }
   .day .head input { max-width: 320px; }
-  .itinerary { display: grid; grid-template-columns: 90px 1fr 1fr 1fr; gap: 8px; }
+  .itinerary { display: grid; grid-template-columns: 90px 1fr 1fr 1fr 28px; gap: 8px; }
   .itinerary .h { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #8a7e6b; padding: 0 4px; }
   @media (max-width: 700px) { .itinerary { grid-template-columns: 1fr 1fr; } }
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 6px; }
@@ -318,27 +320,61 @@
   }
 
   // -------- Render checklist with Firebase --------
-  function renderChecklist(items, host, groupKey) {
+  function renderChecklist(items, host, groupKey, saveMeta) {
     host.innerHTML = "";
     items.forEach((t, i) => {
       const key = groupKey + ":" + i;
       const checked = localData.checklist && localData.checklist[key] === true;
       const row = document.createElement("div");
       row.className = "row" + (checked ? " done" : "");
-      row.innerHTML = `<input type="checkbox" data-ci="${i}" data-fbkey="${key}" ${checked?"checked":""}><label>${t}</label>`;
-      row.querySelector("input").addEventListener("change", e => {
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.dataset.ci = i;
+      box.dataset.fbkey = key;
+      if (checked) box.checked = true;
+      const label = document.createElement("label");
+      label.textContent = t;
+      row.appendChild(box);
+      row.appendChild(label);
+      box.addEventListener("change", e => {
         saveChecklist(key, e.target.checked);
         row.classList.toggle("done", e.target.checked);
       });
+      if (saveMeta) {
+        const del = document.createElement("button");
+        del.className = "del";
+        del.textContent = "✕";
+        del.title = "Xoá mục này khỏi danh sách chung";
+        del.addEventListener("click", () => deleteChecklistItem(items, groupKey, i, saveMeta));
+        row.appendChild(del);
+      }
       host.appendChild(row);
     });
   }
 
+  function deleteChecklistItem(items, groupKey, i, saveMeta) {
+    const label = items[i];
+    if (!confirm(`Xoá mục "${label}" khỏi danh sách chung?`)) return;
+    if (localData.checklist) {
+      for (let j = i + 1; j < items.length; j++) {
+        const from = groupKey + ":" + j;
+        const to = groupKey + ":" + (j - 1);
+        if (localData.checklist[from] === true) localData.checklist[to] = true;
+        delete localData.checklist[from];
+      }
+      delete localData.checklist[groupKey + ":" + i];
+      if (me) TRIP_REF.child(me).child("checklist").set(localData.checklist);
+    }
+    items.splice(i, 1);
+    saveMeta();
+    rebuildAllChecklists();
+  }
+
   function rebuildAllChecklists() {
-    renderChecklist(PRE.slice(), $("#checklist-pre"), "pre");
+    renderChecklist(PRE, $("#checklist-pre"), "pre", () => { TRIP_REF.child("_meta/pre").set(PRE); });
     Object.entries(LUGGAGE).forEach(([k, arr]) => {
       const host = document.querySelector(`[data-group="luggage-${k}"]`);
-      renderChecklist(arr.slice(), host, "luggage-" + k);
+      renderChecklist(arr, host, "luggage-" + k, () => { TRIP_REF.child("_meta/luggage").set(LUGGAGE); });
     });
   }
 
@@ -396,7 +432,34 @@
       <input type="text" data-k="r${di}.${s}.a" placeholder="Hoạt động">
       <input type="text" data-k="r${di}.${s}.n" placeholder="Ghi chú">
     `;
+    const del = document.createElement("button");
+    del.className = "del";
+    del.textContent = "✕";
+    del.title = "Xoá dòng này";
+    del.addEventListener("click", () => deleteItineraryRow(di, s));
+    r.appendChild(del);
     return r;
+  }
+  function deleteItineraryRow(di, s) {
+    if (!confirm("Xoá dòng lịch trình này? Dữ liệu các dòng phía dưới sẽ dời lên.")) return;
+    const slots = DAYS[di].slots;
+    const fields = Object.assign({}, localData.fields || {});
+    ["t", "p", "a", "n"].forEach(f => delete fields[safeKey(`r${di}.${s}.${f}`)]);
+    for (let j = s + 1; j < slots; j++) {
+      ["t", "p", "a", "n"].forEach(f => {
+        const fromKey = safeKey(`r${di}.${j}.${f}`);
+        if (fields[fromKey] !== undefined) {
+          fields[safeKey(`r${di}.${j - 1}.${f}`)] = fields[fromKey];
+          delete fields[fromKey];
+        }
+      });
+    }
+    if (me) {
+      TRIP_REF.child(me).child("fields").set(fields);
+      localData.fields = fields;
+    }
+    DAYS[di].slots -= 1;
+    renderDays();
   }
   function renderDays(){
     const host = $("#days");
@@ -470,7 +533,7 @@
     if (!inp.value.trim()) return;
     LUGGAGE[cat].push(inp.value.trim()); inp.value = "";
     TRIP_REF.child("_meta/luggage").set(LUGGAGE);
-    renderChecklist(LUGGAGE[cat], document.querySelector(`[data-group="luggage-${cat}"]`), "luggage-" + cat);
+    renderChecklist(LUGGAGE[cat], document.querySelector(`[data-group="luggage-${cat}"]`), "luggage-" + cat, () => { TRIP_REF.child("_meta/luggage").set(LUGGAGE); });
   });
   $("#add-stop").addEventListener("click", () => {
     DAYS.forEach(d => d.slots += 1);
